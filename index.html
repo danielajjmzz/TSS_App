@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Safety System — Team Marlyn</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .font-display { font-family: 'Oswald', sans-serif; }
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-neutral-800 flex justify-center min-h-screen">
+
+  <!-- Mobile Frame matching Design Report Mockups (#FDFCE8 cream background) -->
+  <div class="w-full max-w-[412px] bg-[#FDFCE8] min-h-screen flex flex-col shadow-2xl relative overflow-hidden border-x border-stone-300">
+
+    <!-- TOP STATUS & ACTION PILL BAR (Exact order from Section 3.1 Mockups) -->
+    <header class="px-3 pt-3 pb-2 flex items-center justify-between gap-1.5 select-none">
+      <!-- 1. Red SOS Pill -->
+      <button id="sos-top-btn" class="bg-[#D5D8DC] hover:bg-red-100 active:scale-95 transition px-3 py-2 rounded-full flex items-center gap-1.5 shadow-sm">
+        <span class="text-red-600 text-base leading-none">📞</span>
+        <span class="text-red-600 font-extrabold text-sm tracking-tight">SOS</span>
+      </button>
+
+      <!-- 2. Battery Monitor Pill (87%) -->
+      <div class="bg-[#D5D8DC] px-3 py-2 rounded-full flex items-center gap-2 shadow-sm">
+        <div class="flex items-center">
+          <div class="w-9 h-4 border-2 border-slate-700 rounded-[3px] p-[1.5px] flex gap-[1.5px] bg-white">
+            <div class="bg-[#58B957] w-full h-full"></div>
+            <div class="bg-[#58B957] w-full h-full"></div>
+            <div class="bg-[#58B957] w-full h-full"></div>
+            <div class="bg-[#58B957] w-full h-full"></div>
+          </div>
+          <div class="w-1 h-2 bg-slate-700 rounded-r-xs"></div>
+        </div>
+        <span class="font-bold text-sm text-slate-900">87%</span>
+      </div>
+
+      <!-- 3. Cloud Download / Offline Pack Pill -->
+      <button id="cloud-download-btn" title="Download Offline Safety Pack / Toggle Offline"
+        class="bg-[#D5D8DC] hover:bg-slate-300 active:scale-95 transition px-3.5 py-2 rounded-full flex items-center justify-center shadow-sm relative">
+        <svg class="w-6 h-6 text-slate-900" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+        </svg>
+        <span id="offline-dot" class="hidden absolute top-1 right-1.5 w-2.5 h-2.5 bg-emerald-600 rounded-full border border-white"></span>
+      </button>
+
+      <!-- 4. Blue Profile Icon Button -->
+      <button id="profile-open-btn" title="Profile Settings"
+        class="w-10 h-10 rounded-full bg-white border-2 border-[#1D5BB8] flex items-center justify-center shadow-sm hover:bg-blue-50 active:scale-95 transition shrink-0">
+        <svg class="w-6 h-6 text-[#1D5BB8]" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+        </svg>
+      </button>
+    </header>
+
+    <!-- 3-TAB SEGMENTED NAVIGATION PILL (Public Forum | Home | Location) -->
+    <nav class="px-3 pb-2">
+      <div class="bg-[#D5D8DC] rounded-full grid grid-cols-3 text-sm font-medium text-slate-900 overflow-hidden shadow-sm border border-slate-300/70">
+        <button onclick="switchTab('forum')" data-tab="forum" class="tab-btn py-2 text-center underline decoration-slate-600 underline-offset-2 border-r border-slate-400/50">
+          Public Forum
+        </button>
+        <button onclick="switchTab('home')" data-tab="home" class="tab-btn py-2 text-center font-bold bg-[#C2C6CC] underline decoration-slate-800 underline-offset-2 border-r border-slate-400/50">
+          Home
+        </button>
+        <button onclick="switchTab('location')" data-tab="location" class="tab-btn py-2 text-center underline decoration-slate-600 underline-offset-2">
+          Location
+        </button>
+      </div>
+    </nav>
+
+    <!-- Offline Status Strip (Shown when Offline Pack active) -->
+    <div id="offline-strip" class="hidden mx-3 mb-2 bg-emerald-100 border border-emerald-300 text-emerald-900 px-3 py-1.5 rounded-xl text-xs font-medium flex justify-between items-center">
+      <span>Offline Pack Active (Cached Safety Data)</span>
+      <button onclick="toggleOfflineMode()" class="underline font-bold">Go Online</button>
+    </div>
+
+    <!-- MAIN CONTENT SCREENS -->
+    <main class="flex-1 px-4 pb-6 overflow-y-auto">
+
+      <!-- ========================================================= -->
+      <!-- SCREEN 1: HOME (Matches Mockup 1: WELCOME TO ITALY!)      -->
+      <!-- ========================================================= -->
+      <section id="screen-home" class="space-y-3">
+        <!-- Big Display Header (Triple-tap = Discreet Silent SOS per Section 4.1) -->
+        <h1 id="welcome-header" class="font-display text-[38px] leading-tight font-bold text-center tracking-wide text-black pt-1 cursor-pointer select-none"
+            title="Triple-tap for Discreet Silent SOS">
+          WELCOME TO ITALY!
+        </h1>
+
+        <!-- Search Bar ("Ask a question...") -->
+        <div class="relative">
+          <div class="bg-white border-[3px] border-[#C8CCD1] rounded-full px-3.5 py-2 flex items-center gap-2 shadow-xs">
+            <span class="text-slate-500 text-sm">🔍</span>
+            <input id="home-search-input" type="text" placeholder="Ask a question..."
+              class="w-full text-sm text-slate-800 placeholder-slate-400 focus:outline-none bg-transparent" />
+            <button id="home-search-btn" class="text-xs font-bold text-[#1D5BB8] px-2">Ask</button>
+          </div>
+        </div>
+
+        <!-- Scenario Guidance Result Card (Appears on search like "lost passport" or "taxi") -->
+        <div id="scenario-result-card" class="hidden bg-blue-50 border-2 border-[#1D5BB8]/30 rounded-2xl p-3 space-y-1.5">
+          <div class="flex justify-between items-center">
+            <h3 id="scenario-title" class="font-bold text-sm text-[#1D5BB8]"></h3>
+            <button onclick="document.getElementById('scenario-result-card').classList.add('hidden')" class="text-xs text-slate-500 underline">Dismiss</button>
+          </div>
+          <ol id="scenario-steps" class="list-decimal list-inside text-xs text-slate-800 space-y-1"></ol>
+        </div>
+
+        <!-- Gray Rounded Frame: Safety Information -->
+        <div class="bg-[#C8CCD1] rounded-[24px] p-3 pt-2.5 shadow-inner space-y-2">
+          <div class="flex items-center justify-center gap-2 text-slate-900">
+            <span class="w-5 h-5 rounded-full border-2 border-slate-900 flex items-center justify-center text-xs font-serif font-bold">i</span>
+            <h2 class="text-lg font-medium tracking-tight">Safety Information</h2>
+          </div>
+
+          <!-- Inner White Scroll Card -->
+          <div class="bg-white rounded-[18px] p-4 max-h-[370px] overflow-y-auto shadow-xs space-y-3.5">
+            <p class="text-[15px] font-medium text-slate-900">Common scams close to you:</p>
+            <div id="home-scams-list" class="space-y-4"></div>
+          </div>
+        </div>
+
+        <!-- Compact Safety Tools Strip (Check-In Timer & Phrasebook from Section 4.1) -->
+        <div class="bg-[#E5E7EB] rounded-2xl px-3.5 py-2.5 flex items-center justify-between text-xs border border-slate-300">
+          <div>
+            <span class="font-bold text-slate-900">Check-In Timer:</span>
+            <span id="home-timer-readout" class="font-mono font-bold text-amber-800 ml-1">Idle</span>
+          </div>
+          <div class="flex gap-1.5">
+            <button id="home-start-timer" class="bg-slate-800 text-white px-2.5 py-1 rounded-full font-semibold">Start 10s</button>
+            <button id="home-safe-btn" class="hidden bg-emerald-600 text-white px-2.5 py-1 rounded-full font-semibold">I'm Safe</button>
+            <button onclick="openSafetyToolsModal()" class="bg-white border border-slate-400 text-slate-900 px-2.5 py-1 rounded-full font-semibold">Tools</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========================================================= -->
+      <!-- SCREEN 2: LOCATION SERVICES (Matches Mockup 3)            -->
+      <!-- ========================================================= -->
+      <section id="screen-location" class="hidden space-y-3">
+        <h1 class="font-display text-[36px] leading-tight font-bold text-center tracking-wide text-black pt-1">
+          LOCATION SERVICES
+        </h1>
+
+        <!-- Gray Framed Map Container -->
+        <div class="bg-[#C8CCD1] p-2.5 rounded-[22px] shadow-inner">
+          <div id="map" class="h-60 w-full rounded-[14px] z-0 border border-slate-400"></div>
+        </div>
+
+        <p class="text-center text-sm font-medium text-slate-900 pt-0.5">
+          Search for map to view/download
+        </p>
+
+        <!-- Search Input Pill -->
+        <div class="bg-white border-[3px] border-[#C8CCD1] rounded-full px-3.5 py-2 flex items-center gap-2 shadow-xs">
+          <span class="text-slate-500 text-sm">🔍</span>
+          <input id="city-search-input" type="text" placeholder="Enter city to search for..."
+            class="w-full text-sm text-slate-800 placeholder-slate-400 focus:outline-none bg-transparent" />
+          <button id="city-search-btn" class="text-xs font-bold text-[#1D5BB8] px-1">Go</button>
+        </div>
+
+        <!-- Quick Country/City Pills -->
+        <div class="flex justify-center gap-2">
+          <button onclick="switchCountry('italy')" class="text-xs bg-[#D5D8DC] hover:bg-slate-300 px-3 py-1 rounded-full font-semibold">Rome (Italy)</button>
+          <button onclick="switchCountry('spain')" class="text-xs bg-[#D5D8DC] hover:bg-slate-300 px-3 py-1 rounded-full font-semibold">Barcelona (Spain)</button>
+          <button onclick="switchCountry('switzerland')" class="text-xs bg-[#D5D8DC] hover:bg-slate-300 px-3 py-1 rounded-full font-semibold">Geneva (CH)</button>
+        </div>
+
+        <!-- Centered Cloud Download Button underneath search bar (Exact Mockup 3 placement) -->
+        <div class="flex justify-center pt-1">
+          <button onclick="downloadCurrentOfflinePack()" class="bg-[#D5D8DC] hover:bg-slate-300 active:scale-95 transition px-6 py-2 rounded-full shadow-sm flex items-center gap-2">
+            <svg class="w-6 h-6 text-slate-900" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10" />
+            </svg>
+            <span class="text-xs font-bold text-slate-900">Download Map Pack</span>
+          </button>
+        </div>
+
+        <!-- Verified Safe Havens List (Section 4.1) -->
+        <div class="bg-white border-2 border-[#C8CCD1] rounded-2xl p-3 space-y-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Nearest Verified Safe Havens</h3>
+          <div id="safe-havens-list" class="space-y-1.5"></div>
+        </div>
+      </section>
+
+<!-- ========================================================= -->
+      <!-- SCREEN 3: COMMUNITY BOARD (Matches Mockup 4)              -->
+      <!-- ========================================================= -->
+      <section id="screen-forum" class="hidden space-y-3">
+        <h1 class="font-display text-[36px] leading-tight font-bold text-center tracking-wide text-black pt-1">
+          COMMUNITY BOARD
+        </h1>
+
+        <!-- Gray Rounded Frame -->
+        <div class="bg-[#C8CCD1] rounded-[24px] p-3 pt-2.5 shadow-inner space-y-2.5">
+          <!-- Top Bar inside Gray Frame: Sort Selector + Submit Button -->
+          <div class="flex items-center justify-between gap-2 px-1">
+            <select id="forum-sort-select" class="bg-white/80 border border-slate-400/70 rounded-full px-3 py-1 text-xs font-semibold text-slate-900 focus:outline-none cursor-pointer">
+              <option value="newest">Most Recent ≡</option>
+              <option value="oldest">Oldest First ≡</option>
+              <option value="alpha">Title (A–Z) ≡</option>
+            </select>
+
+            <button id="open-submit-report-btn" class="bg-slate-900 text-white text-xs font-semibold px-3 py-1.5 rounded-full shrink-0">
+              + Submit Report
+            </button>
+          </div>
+
+          <!-- Full-Width Inner White Scroll Card -->
+          <div id="community-board-list" class="bg-white rounded-[18px] p-4 max-h-[410px] overflow-y-auto shadow-xs space-y-4 w-full">
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY MODAL: PROFILE SETTINGS (Matches Mockup 2)        -->
+    <!-- ========================================================= -->
+    <div id="profile-modal" class="hidden absolute inset-0 bg-black/45 z-40 flex items-center justify-center p-4">
+      <div class="bg-[#E2E4E7] w-full max-w-[350px] rounded-[22px] p-5 shadow-2xl border border-slate-400 max-h-[82vh] overflow-y-auto space-y-3 text-slate-900">
+        <div class="flex justify-between items-center">
+          <h2 class="text-lg font-extrabold">Profile Settings</h2>
+          <button id="profile-close-btn" class="text-xs font-bold bg-slate-300 px-2.5 py-1 rounded-full">✕ Close</button>
+        </div>
+
+        <!-- Personal Information -->
+        <div class="space-y-1 text-sm">
+          <h3 class="font-semibold text-base">Personal Information</h3>
+          <p>Name: <span id="prof-name" class="font-mono">***** ******</span>
+            <button id="toggle-name-btn" class="text-[11px] text-[#1D5BB8] underline ml-1">Reveal</button>
+          </p>
+          <p>Phone Number: (123) 456 - 7890</p>
+          <p>Email: elena.rostova@email.com</p>
+        </div>
+
+        <!-- Emergency Contacts -->
+        <div class="space-y-1.5 text-sm pt-1 border-t border-slate-300">
+          <h3 class="font-semibold text-base">Emergency Contacts</h3>
+          <div id="contacts-list" class="space-y-2 text-xs">
+            <div class="bg-white/80 p-2 rounded-lg">
+              <p class="font-semibold">Name: Alex Rostov</p>
+              <p>Phone Number: (123) 456 - 7890</p>
+              <p>Email: alex.contact@email.com</p>
+            </div>
+          </div>
+          <button id="add-contact-btn" class="font-bold text-sm flex items-center gap-1 pt-1 text-slate-900 hover:text-[#1D5BB8]">
+            Add Contact <span class="text-base leading-none">+</span>
+          </button>
+        </div>
+
+        <!-- Encrypted Document Vault (Section 4.1) -->
+        <div class="pt-2 border-t border-slate-300 space-y-2">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold text-xs uppercase tracking-wider text-slate-700">Encrypted Document Vault</h3>
+            <span class="text-[11px] text-slate-600">2.0 / 100 MB</span>
+          </div>
+          <div id="vault-locked-box" class="flex gap-1.5">
+            <input id="vault-pin-input" type="password" maxlength="4" placeholder="PIN (1234)" class="bg-white border border-slate-400 rounded-lg px-2.5 py-1 text-xs w-28" />
+            <button id="vault-unlock-btn" class="bg-slate-900 text-white text-xs font-semibold px-3 py-1 rounded-lg">Unlock Vault</button>
+          </div>
+          <div id="vault-unlocked-box" class="hidden bg-emerald-100 border border-emerald-400 p-2 rounded-lg text-xs flex justify-between items-center">
+            <span><strong>passport_sample.pdf</strong> (AES-256)</span>
+            <button id="vault-lock-btn" class="underline font-semibold text-emerald-900">Lock</button>
+          </div>
+        </div>
+
+        <!-- Moderator Queue (Admin Review Demo) -->
+        <div class="pt-2 border-t border-slate-300 space-y-1.5">
+          <h3 class="font-bold text-xs uppercase tracking-wider text-slate-700">Moderator Queue (Admin Role)</h3>
+          <div id="mod-queue-box" class="space-y-1.5 text-xs"></div>
+        </div>
+
+        <!-- System Audit Log -->
+        <div class="pt-2 border-t border-slate-300 space-y-1">
+          <h3 class="font-bold text-[11px] uppercase text-slate-600">System & Audit Log</h3>
+          <div id="audit-log-box" class="bg-slate-900 text-emerald-300 font-mono text-[10px] p-2 rounded-lg max-h-24 overflow-y-auto space-y-0.5">
+            <div>[INIT] Ready. Discreet SOS: triple-tap country title.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY MODAL: EMERGENCY MODE (Red SOS Pill)              -->
+    <!-- ========================================================= -->
+    <div id="emergency-modal" class="hidden absolute inset-0 bg-red-950/95 text-white p-5 z-50 flex flex-col justify-between">
+      <div class="space-y-4">
+        <div class="flex justify-between items-center">
+          <span class="bg-red-600 text-xs font-bold px-2.5 py-1 rounded-full uppercase">Emergency Mode</span>
+          <button id="emergency-close-btn" class="text-xs underline text-red-200">Close</button>
+        </div>
+        <h2 id="em-country-name" class="font-display text-3xl font-bold">Rome, Italy</h2>
+        <div class="bg-red-900/70 border border-red-700 p-4 rounded-2xl space-y-3">
+          <p class="text-xs text-red-200">One-Tap Local Emergency Dispatch (Mock Dialer):</p>
+          <button id="mock-dial-btn" class="w-full bg-white text-red-700 font-extrabold py-3 rounded-xl text-lg shadow">
+            CALL 112 NOW
+          </button>
+          <div id="em-alt-numbers" class="text-xs text-red-200 flex justify-between"></div>
+        </div>
+        <div class="bg-red-900/70 border border-red-700 p-4 rounded-2xl space-y-2">
+          <p class="text-xs text-red-200">Send SOS + GPS + 87% Battery to Trusted Contacts:</p>
+          <button id="sos-send-btn" class="w-full bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl text-sm">
+            Send SOS (3s Cancel Countdown)
+          </button>
+          <p id="sos-status-msg" class="text-xs text-center text-amber-200 font-mono"></p>
+        </div>
+      </div>
+      <p class="text-[11px] text-red-300 text-center">Reachable in 1 action from any screen (NFR-2).</p>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY MODAL: SUBMIT COMMUNITY REPORT                    -->
+    <!-- ========================================================= -->
+    <div id="submit-report-modal" class="hidden absolute inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+      <div class="bg-[#FDFCE8] border-2 border-slate-400 rounded-2xl p-4 w-full max-w-[350px] space-y-3">
+        <h3 class="font-display text-xl font-bold">SUBMIT COMMUNITY REPORT</h3>
+        <input id="rep-title-input" type="text" placeholder="Short headline (e.g., Fake Train Ticket Helper)"
+          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs" />
+        <textarea id="rep-desc-input" rows="3" placeholder="Describe what happened so other travelers stay safe..."
+          class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs"></textarea>
+        <label class="flex items-center gap-2 text-xs text-slate-700">
+          <input id="rep-anon-check" type="checkbox" checked /> Submit anonymously (strip identity metadata)
+        </label>
+        <div class="flex justify-end gap-2">
+          <button id="cancel-report-btn" class="text-xs px-3 py-1.5 text-slate-600">Cancel</button>
+          <button id="confirm-report-btn" class="bg-slate-900 text-white text-xs font-bold px-4 py-1.5 rounded-full">Post for Review</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- OVERLAY MODAL: SAFETY TOOLS (Phrasebook & Sharing)        -->
+    <!-- ========================================================= -->
+    <div id="tools-modal" class="hidden absolute inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
+      <div class="bg-[#FDFCE8] border-2 border-slate-400 rounded-2xl p-4 w-full max-w-[350px] space-y-3">
+        <div class="flex justify-between items-center">
+          <h3 class="font-display text-xl font-bold">SAFETY TOOLS</h3>
+          <button onclick="document.getElementById('tools-modal').classList.add('hidden')" class="text-xs underline">Close</button>
+        </div>
+        <div class="bg-white border border-slate-300 rounded-xl p-3 space-y-1.5">
+          <p class="text-xs font-bold">Temporary Location Sharing (1 Hr Default)</p>
+          <p id="loc-share-label" class="text-xs text-slate-600">Status: Not Sharing</p>
+          <button id="loc-share-toggle" class="bg-[#1D5BB8] text-white text-xs font-semibold px-3 py-1 rounded-full">Start 1-Hr Share</button>
+        </div>
+        <div class="bg-white border border-slate-300 rounded-xl p-3 space-y-2">
+          <p class="text-xs font-bold">Offline Emergency Phrasebook</p>
+          <div id="tools-phrases-list" class="space-y-1.5 text-xs"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
